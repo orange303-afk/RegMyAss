@@ -776,6 +776,9 @@ export const Popup: React.FC = () => {
                   <option value="maildrop">Maildrop</option>
                 </select>
               {!settings.ownMail?.address && <button onClick={openOptions} className="text-[11px] text-indigo-300 hover:text-white">{tr('Настроить собственную почту →')}</button>}
+              <p role="note" className="text-[10px] leading-relaxed text-amber-200/90 pt-1">
+                {tr('Если планируете возвращаться на сайт с двухфакторной аутентификацией, используйте постоянный собственный адрес: одноразовая почта может стать недоступной.')}
+              </p>
             </div>
 
             {/* Main Action Button */}

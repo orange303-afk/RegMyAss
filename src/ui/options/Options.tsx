@@ -298,6 +298,7 @@ export const Options: React.FC = () => {
                 <h3 className="text-sm font-semibold text-white">{tr('Собственная почта')}</h3>
                 <p className="text-xs text-slate-400">{tr('Укажите адрес для регистрации. Проверяйте письма самостоятельно в своей почте; расширение не запрашивает доступ к ящику.')}</p>
                 <p role="note" className="text-xs leading-relaxed text-amber-200 bg-amber-950/40 border border-amber-700/50 rounded-lg p-3">{tr('Для регистраций лучше использовать отдельный ящик, а не основную почту.')}</p>
+                <p role="note" className="text-xs leading-relaxed text-amber-200 bg-amber-950/40 border border-amber-700/50 rounded-lg p-3">{tr('Если планируете возвращаться на сайт с двухфакторной аутентификацией, используйте постоянный собственный адрес: одноразовая почта может стать недоступной.')}</p>
                 <label className="block text-xs text-slate-300">{tr('Адрес почты')}</label>
                 <input type="email" value={settings.ownMail?.address || ''}
                   onChange={(event) => setSettings((current) => ({ ...current, ownMail: { address: event.target.value } }))}

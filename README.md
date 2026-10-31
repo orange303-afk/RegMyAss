@@ -1,6 +1,4 @@
-# RegMyAss ⚡ 
-
-**Support RegMyAss:** [Donate on Ko-fi](https://ko-fi.com/ilyaorange).
+# RegMyAss ⚡
 
 > A Chrome Manifest V3 extension that helps register accounts using temporary or personal email, detects registration forms, generates account details, handles email verification, and stores credentials.
 
@@ -11,6 +9,7 @@
 - Detects registration forms, including dynamic forms and forms inside frames, and fills them with generated account details.
 - Supports Mail.tm, Mail.gw, DropMail.me, Guerrilla Mail, smails and Maildrop. You can also enter your own email address and check it manually.
 - Use a separate mailbox for registrations. The extension does not request access to your personal inbox.
+- For sites that require two-factor authentication on future sign-ins, use a permanent personal email address. Temporary inboxes may become unavailable.
 - Finds verification links and one-time codes in email; a confirmation link can be opened directly from the extension.
 - Pauses for manual CAPTCHA completion and asks before submitting forms when configured.
 - Can save account details with Chrome Password Manager or an encrypted local vault.
@@ -27,6 +26,7 @@ npm run build
 
 In Chrome, open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose the generated `dist` folder. Built files are excluded from Git.
 
+**Support RegMyAss:** [Donate on Ko-fi](https://ko-fi.com/ilyaorange).
 
 ## Русский
 
