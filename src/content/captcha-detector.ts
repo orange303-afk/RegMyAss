@@ -1,5 +1,5 @@
 /**
- * QuickPass - CAPTCHA Detector
+ * RegMyAss - CAPTCHA Detector
  * Identifies presence and resolution status of interactive CAPTCHA challenges.
  */
 

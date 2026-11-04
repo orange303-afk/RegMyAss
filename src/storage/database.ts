@@ -1,11 +1,12 @@
 /**
- * QuickPass - IndexedDB Storage
+ * RegMyAss - IndexedDB Storage
  * Stores structured account records persistently and efficiently.
  */
 
 import { StoredAccount } from '../shared/types';
 
 export class AppDatabase {
+  // Legacy name kept so existing IndexedDB accounts stay reachable after the rebrand.
   private static readonly DB_NAME = 'QuickPassDB';
   private static readonly DB_VERSION = 1;
   private static readonly STORE_ACCOUNTS = 'accounts';

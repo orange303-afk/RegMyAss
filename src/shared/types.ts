@@ -1,5 +1,5 @@
 /**
- * QuickPass - Core Shared Types
+ * RegMyAss - Core Shared Types
  */
 
 export type RegistrationState =
@@ -52,18 +52,6 @@ export interface EmailProviderCapabilities {
   customDomain: boolean;
   requiresApiKey: boolean;
   supportsPush: boolean;
-}
-
-export interface EmailProvider {
-  id: string;
-  name: string;
-  capabilities: EmailProviderCapabilities;
-
-  isAvailable(): Promise<boolean>;
-  createMailbox(): Promise<Mailbox>;
-  getMessages(mailbox: Mailbox): Promise<EmailMessage[]>;
-  getMessage(mailbox: Mailbox, messageId: string): Promise<EmailMessage>;
-  deleteMailbox?(mailbox: Mailbox): Promise<void>;
 }
 
 export type FieldPurpose =
@@ -143,6 +131,8 @@ export interface StoredAccount {
   encryptedPassword?: string; // AES-GCM encrypted base64 if encrypted_local
   iv?: string; // base64
   salt?: string; // base64 KDF salt
+  // Temporary-mailbox credentials (not the user's site password). Kept so the
+  // inbox can be polled again; low sensitivity but stored in plaintext.
   mailboxData?: {
     id: string;
     token?: string;
@@ -160,7 +150,6 @@ export interface ActiveProcess {
   state: RegistrationState;
   startedAt: number;
   updatedAt: number;
-  retryCount: number;
   lastError?: string;
   lastErrorCode?: string;
   failedAtState?: RegistrationState;
@@ -171,6 +160,7 @@ export interface ActiveProcess {
   verificationCode?: string;
   verificationLink?: string;
   emailWaitSeconds?: number;
+  emailPollDeadline?: number;
 }
 
 export interface UserSettings {
@@ -179,7 +169,6 @@ export interface UserSettings {
   autoSelectProvider: boolean;
   preferredProviderId: string;
   enabledProviders: string[];
-  providerApiKeys: Record<string, string>;
   passwordLength: number;
   passwordRequireNumbers: boolean;
   passwordRequireSymbols: boolean;

@@ -1,5 +1,5 @@
 /**
- * QuickPass - Type-Safe Extension Messaging
+ * RegMyAss - Type-Safe Extension Messaging
  */
 
 import {

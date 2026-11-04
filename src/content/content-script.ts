@@ -1,5 +1,5 @@
 /**
- * QuickPass - Content Script
+ * RegMyAss - Content Script
  * Injected into target websites to scan, fill forms, and detect CAPTCHA challenges.
  */
 
@@ -10,7 +10,7 @@ import { CaptchaDetector } from './captcha-detector';
 import { DomObserver } from './dom-observer';
 import { ExtensionMessage } from '../shared/messages';
 
-(function initQuickPassContent() {
+(function initRegMyAssContent() {
   if ((window as Window & { __regmyassContentReady?: boolean }).__regmyassContentReady) return;
   (window as Window & { __regmyassContentReady?: boolean }).__regmyassContentReady = true;
   const domObserver = new DomObserver();

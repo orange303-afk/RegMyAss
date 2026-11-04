@@ -1,5 +1,5 @@
 /**
- * QuickPass - Form Filler
+ * RegMyAss - Form Filler
  * Robust form filling compatible with React, Vue, Angular, and vanilla DOM.
  */
 

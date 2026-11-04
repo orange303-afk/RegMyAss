@@ -58,7 +58,7 @@ async function runBuild() {
       emptyOutDir: false,
       lib: {
         entry: resolve(rootDir, 'src/background/service-worker.ts'),
-        name: 'QuickPassBackground',
+        name: 'RegMyAssBackground',
         formats: ['es'],
         fileName: () => 'background.js',
       },
@@ -75,7 +75,7 @@ async function runBuild() {
       emptyOutDir: false,
       lib: {
         entry: resolve(rootDir, 'src/content/content-script.ts'),
-        name: 'QuickPassContent',
+        name: 'RegMyAssContent',
         formats: ['iife'],
         fileName: () => 'content.js',
       },

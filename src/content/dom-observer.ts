@@ -1,5 +1,5 @@
 /**
- * QuickPass - DOM Mutation Observer
+ * RegMyAss - DOM Mutation Observer
  * Efficiently watches for dynamic form insertions and modals in Single Page Applications.
  */
 

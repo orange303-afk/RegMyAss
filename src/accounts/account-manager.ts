@@ -1,5 +1,5 @@
 /**
- * QuickPass - Account Manager
+ * RegMyAss - Account Manager
  * Coordinates account persistence, reuse, and secure credential storage.
  */
 

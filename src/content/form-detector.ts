@@ -1,5 +1,5 @@
 /**
- * QuickPass - Form Detector
+ * RegMyAss - Form Detector
  * Analyzes DOM to detect registration forms and map fields.
  */
 

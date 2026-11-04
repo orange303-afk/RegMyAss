@@ -1,5 +1,5 @@
 /**
- * QuickPass - Secure Email Message Parser
+ * RegMyAss - Secure Email Message Parser
  * Safely extracts verification links and OTP codes without executing JavaScript.
  */
 
@@ -145,23 +145,25 @@ export class MessageParser {
 
     // Also scan plain text for URLs
     const rawUrlRegex = /(https?:\/\/[^\s<>"']+)/gi;
-    let match;
-    while ((match = rawUrlRegex.exec(text)) !== null) {
+    let match: RegExpExecArray | null = rawUrlRegex.exec(text);
+    while (match !== null) {
       const url = this.sanitizeUrl(match[1]);
-      if (!url) continue;
+      if (url) {
+        const lowerUrl = url.toLowerCase();
+        let score = 0;
+        for (const kw of this.LINK_KEYWORDS) {
+          if (lowerUrl.includes(kw)) {
+            score += 0.5;
+            break;
+          }
+        }
 
-      const lowerUrl = url.toLowerCase();
-      let score = 0;
-      for (const kw of this.LINK_KEYWORDS) {
-        if (lowerUrl.includes(kw)) {
-          score += 0.5;
-          break;
+        if (score > 0) {
+          candidates.push({ url, confidence: score });
         }
       }
 
-      if (score > 0) {
-        candidates.push({ url, confidence: score });
-      }
+      match = rawUrlRegex.exec(text);
     }
 
     if (candidates.length > 0) {

@@ -1,5 +1,5 @@
 /**
- * QuickPass - Login & Session Detector
+ * RegMyAss - Login & Session Detector
  * Detects existing authenticated sessions and login form elements for 1-click login.
  */
 

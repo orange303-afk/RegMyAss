@@ -1,5 +1,5 @@
 /**
- * QuickPass - Provider Manager
+ * RegMyAss - Provider Manager
  */
 
 import { EmailProvider } from './provider.interface';
@@ -16,7 +16,6 @@ import { createError } from '../shared/errors';
 export class ProviderManager {
   private providers: Map<string, EmailProvider> = new Map();
   private failureCounts: Map<string, number> = new Map();
-  private lastFailureTimes: Map<string, number> = new Map();
 
   constructor() {
     this.registerProvider(new MailTmProvider());
@@ -66,7 +65,7 @@ export class ProviderManager {
       }
     }
 
-    // Sort by lowest failure count and oldest failure time
+    // Sort by lowest failure count.
     const sorted = [...candidates].sort((a, b) => {
       const failsA = this.failureCounts.get(a.id) || 0;
       const failsB = this.failureCounts.get(b.id) || 0;
@@ -124,6 +123,5 @@ export class ProviderManager {
   public recordFailure(providerId: string): void {
     const current = this.failureCounts.get(providerId) || 0;
     this.failureCounts.set(providerId, current + 1);
-    this.lastFailureTimes.set(providerId, Date.now());
   }
 }

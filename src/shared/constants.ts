@@ -1,5 +1,5 @@
 /**
- * QuickPass - Constants & Default Settings
+ * RegMyAss - Constants & Default Settings
  */
 
 import { UserSettings } from './types';
@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoSelectProvider: true,
   preferredProviderId: 'mail-tm',
   enabledProviders: ['mail-tm', 'mail-gw', 'dropmail', 'guerrilla', 'smails', 'maildrop'],
-  providerApiKeys: {},
   passwordLength: 20,
   passwordRequireNumbers: true,
   passwordRequireSymbols: true,
@@ -37,6 +36,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
 };
 
 export const STORAGE_KEYS = {
+  // Legacy `quickpass_*` values are kept so existing users do not lose settings
+  // or in-flight state after the rebrand.
   SETTINGS: 'quickpass_settings',
   ACTIVE_PROCESS: 'quickpass_active_process',
   VAULT_SALT: 'quickpass_vault_salt',
@@ -46,10 +47,7 @@ export const STORAGE_KEYS = {
 
 export const ALARMS = {
   EMAIL_POLL: 'quickpass_email_poll',
-  SESSION_TIMEOUT: 'quickpass_session_timeout',
-  AUTO_LOCK: 'quickpass_auto_lock',
 } as const;
 
 export const EMAIL_POLL_INTERVAL_MS = 4000;
-export const MAX_REGISTRATION_RETRIES = 2;
 export const FORM_MUTATION_DEBOUNCE_MS = 250;

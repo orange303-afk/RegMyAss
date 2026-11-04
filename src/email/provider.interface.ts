@@ -1,5 +1,5 @@
 /**
- * QuickPass - Email Provider Interface
+ * RegMyAss - Email Provider Interface
  */
 
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../shared/types';

@@ -1,5 +1,5 @@
 /**
- * QuickPass - Mail.gw Email Provider
+ * RegMyAss - Mail.gw Email Provider
  * API Docs: https://docs.mail.gw/
  */
 

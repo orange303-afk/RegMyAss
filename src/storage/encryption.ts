@@ -1,5 +1,5 @@
 /**
- * QuickPass - Cryptographic Vault
+ * RegMyAss - Cryptographic Vault
  * AES-256-GCM encryption with PBKDF2 key derivation using Web Crypto API.
  */
 

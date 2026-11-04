@@ -1,5 +1,5 @@
 /**
- * QuickPass - Structured Error Management
+ * RegMyAss - Structured Error Management
  */
 
 export type ErrorCode =
@@ -22,7 +22,7 @@ export type ErrorCode =
   | 'NETWORK_ERROR'
   | 'UNKNOWN_ERROR';
 
-export interface QuickPassErrorDetails {
+export interface RegMyAssErrorDetails {
   code: ErrorCode;
   userMessage: string;
   technicalMessage?: string;
@@ -30,15 +30,15 @@ export interface QuickPassErrorDetails {
   suggestedAction?: 'retry' | 'switch_provider' | 'solve_captcha' | 'manual_input' | 'unlock_vault';
 }
 
-export class QuickPassError extends Error {
+export class RegMyAssError extends Error {
   public readonly code: ErrorCode;
   public readonly userMessage: string;
   public readonly recoverable: boolean;
-  public readonly suggestedAction?: QuickPassErrorDetails['suggestedAction'];
+  public readonly suggestedAction?: RegMyAssErrorDetails['suggestedAction'];
 
-  constructor(details: QuickPassErrorDetails) {
+  constructor(details: RegMyAssErrorDetails) {
     super(details.technicalMessage || details.userMessage);
-    this.name = 'QuickPassError';
+    this.name = 'RegMyAssError';
     this.code = details.code;
     this.userMessage = details.userMessage;
     this.recoverable = details.recoverable;
@@ -49,9 +49,9 @@ export class QuickPassError extends Error {
 export function createError(
   code: ErrorCode,
   userMessage: string,
-  options?: Partial<QuickPassErrorDetails>
-): QuickPassError {
-  return new QuickPassError({
+  options?: Partial<RegMyAssErrorDetails>
+): RegMyAssError {
+  return new RegMyAssError({
     code,
     userMessage,
     recoverable: options?.recoverable ?? false,
@@ -59,3 +59,29 @@ export function createError(
     technicalMessage: options?.technicalMessage,
   });
 }
+
+/**
+ * Canonical, user-facing (Russian) messages keyed by error code.
+ * Provider/manager errors often surface raw English text; the workflow maps
+ * them to these messages so every failure is displayed in the user's language.
+ */
+export const ERROR_CODE_MESSAGES: Record<ErrorCode, string> = {
+  PROVIDER_UNAVAILABLE: 'Почтовый сервис временно недоступен. Попробуйте другой сервис.',
+  RATE_LIMIT_EXCEEDED: 'Превышен лимит запросов почтового сервиса. Подождите немного и повторите.',
+  MAILBOX_CREATION_FAILED: 'Не удалось создать временный почтовый ящик.',
+  EMAIL_REJECTED: 'Сайт отклонил этот адрес электронной почты.',
+  FORM_NOT_FOUND: 'Форма регистрации на странице не обнаружена.',
+  MISSING_REQUIRED_FIELD: 'Не удалось заполнить поля регистрационной формы.',
+  PASSWORD_POLICY_MISMATCH: 'Пароль не соответствует требованиям сайта.',
+  ACCOUNT_ALREADY_EXISTS: 'Для этого сайта уже есть сохранённый аккаунт.',
+  CAPTCHA_REQUIRED: 'Требуется решить CAPTCHA.',
+  CAPTCHA_CANCELLED: 'Проверка CAPTCHA отменена.',
+  EMAIL_TIMEOUT: 'Письмо подтверждения не получено. Вы можете запросить повторную отправку на сайте.',
+  INVALID_VERIFICATION_LINK: 'Ссылка подтверждения недействительна.',
+  AUTH_FAILED: 'Не удалось войти в аккаунт.',
+  TAB_CLOSED: 'Вкладка сайта была закрыта. Откройте её снова и повторите попытку.',
+  PERMISSION_DENIED: 'Недостаточно разрешений для выполнения действия.',
+  STORAGE_LOCKED: 'Хранилище заблокировано. Введите мастер-пароль.',
+  NETWORK_ERROR: 'Ошибка сети. Проверьте подключение и повторите попытку.',
+  UNKNOWN_ERROR: 'Неизвестная ошибка регистрации',
+};
