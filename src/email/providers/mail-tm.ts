@@ -1,10 +1,11 @@
 /**
- * QuickPass - Mail.tm Email Provider
+ * RegMyAss - Mail.tm Email Provider
  * API Docs: https://docs.mail.tm/
  */
 
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../../shared/types';
 import { EmailProvider } from '../provider.interface';
+import { providerFetch } from '../http';
 import { createError } from '../../shared/errors';
 
 export class MailTmProvider implements EmailProvider {
@@ -27,7 +28,7 @@ export class MailTmProvider implements EmailProvider {
 
   public async isAvailable(): Promise<boolean> {
     try {
-      const res = await fetch(`${this.baseUrl}/domains?page=1`, {
+      const res = await providerFetch(`${this.baseUrl}/domains?page=1`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
       });
@@ -40,7 +41,7 @@ export class MailTmProvider implements EmailProvider {
   public async createMailbox(): Promise<Mailbox> {
     try {
       // 1. Get available domains
-      const domainsRes = await fetch(`${this.baseUrl}/domains?page=1`, {
+      const domainsRes = await providerFetch(`${this.baseUrl}/domains?page=1`, {
         headers: { Accept: 'application/json' },
       });
 
@@ -62,7 +63,7 @@ export class MailTmProvider implements EmailProvider {
       const password = `P@ss_${Math.random().toString(36).substring(2, 10)}!${Date.now()}`;
 
       // 2. Create account
-      const createRes = await fetch(`${this.baseUrl}/accounts`, {
+      const createRes = await providerFetch(`${this.baseUrl}/accounts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address, password }),
@@ -76,7 +77,7 @@ export class MailTmProvider implements EmailProvider {
       const accountData = await createRes.json();
 
       // 3. Acquire auth token
-      const tokenRes = await fetch(`${this.baseUrl}/token`, {
+      const tokenRes = await providerFetch(`${this.baseUrl}/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address, password }),
@@ -97,7 +98,7 @@ export class MailTmProvider implements EmailProvider {
         providerId: this.id,
       };
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('MAILBOX_CREATION_FAILED', `Mail.tm creation failed: ${err.message}`, {
         recoverable: true,
       });
@@ -109,7 +110,7 @@ export class MailTmProvider implements EmailProvider {
       throw createError('PROVIDER_UNAVAILABLE', 'Mailbox token missing');
     }
 
-    const res = await fetch(`${this.baseUrl}/messages?page=1`, {
+    const res = await providerFetch(`${this.baseUrl}/messages?page=1`, {
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${mailbox.token}`,
@@ -142,7 +143,7 @@ export class MailTmProvider implements EmailProvider {
       throw createError('PROVIDER_UNAVAILABLE', 'Mailbox token missing');
     }
 
-    const res = await fetch(`${this.baseUrl}/messages/${encodeURIComponent(messageId)}`, {
+    const res = await providerFetch(`${this.baseUrl}/messages/${encodeURIComponent(messageId)}`, {
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${mailbox.token}`,
@@ -170,7 +171,7 @@ export class MailTmProvider implements EmailProvider {
   public async deleteMailbox(mailbox: Mailbox): Promise<void> {
     if (!mailbox.token || !mailbox.id) return;
     try {
-      await fetch(`${this.baseUrl}/accounts/${mailbox.id}`, {
+      await providerFetch(`${this.baseUrl}/accounts/${mailbox.id}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${mailbox.token}`,

@@ -1,10 +1,11 @@
 /**
- * QuickPass - DropMail.me Email Provider
+ * RegMyAss - DropMail.me Email Provider
  * API Docs: https://dropmail.me/api/
  */
 
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../../shared/types';
 import { EmailProvider } from '../provider.interface';
+import { providerFetch } from '../http';
 import { createError } from '../../shared/errors';
 
 export class DropMailProvider implements EmailProvider {
@@ -23,7 +24,7 @@ export class DropMailProvider implements EmailProvider {
 
   public async isAvailable(): Promise<boolean> {
     try {
-      const res = await fetch(this.endpoint, {
+      const res = await providerFetch(this.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -38,7 +39,7 @@ export class DropMailProvider implements EmailProvider {
 
   public async createMailbox(): Promise<Mailbox> {
     try {
-      const res = await fetch(this.endpoint, {
+      const res = await providerFetch(this.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -77,7 +78,7 @@ export class DropMailProvider implements EmailProvider {
         providerId: this.id,
       };
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('MAILBOX_CREATION_FAILED', `DropMail creation failed: ${err.message}`, {
         recoverable: true,
       });
@@ -86,7 +87,7 @@ export class DropMailProvider implements EmailProvider {
 
   public async getMessages(mailbox: Mailbox): Promise<EmailMessage[]> {
     try {
-      const res = await fetch(this.endpoint, {
+      const res = await providerFetch(this.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -126,7 +127,7 @@ export class DropMailProvider implements EmailProvider {
         receivedAt: m.receivedAt ? new Date(m.receivedAt).getTime() : Date.now(),
       }));
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('PROVIDER_UNAVAILABLE', `Failed to get DropMail messages: ${err.message}`);
     }
   }

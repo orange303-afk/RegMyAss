@@ -1,5 +1,6 @@
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../../shared/types';
 import { EmailProvider } from '../provider.interface';
+import { providerFetch } from '../http';
 
 const ENDPOINT = 'https://api.maildrop.cc/graphql';
 
@@ -12,7 +13,7 @@ export class MaildropProvider implements EmailProvider {
   };
 
   private async query(query: string, variables: Record<string, string> = {}): Promise<any> {
-    const response = await fetch(ENDPOINT, { method: 'POST',
+    const response = await providerFetch(ENDPOINT, { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
     if (!response.ok) throw new Error(`Maildrop HTTP ${response.status}`);
     const data = await response.json();

@@ -1,5 +1,6 @@
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../../shared/types';
 import { EmailProvider } from '../provider.interface';
+import { providerFetch } from '../http';
 
 const BASE = 'https://smails.dev/api/mailbox';
 
@@ -17,12 +18,12 @@ export class SmailsProvider implements EmailProvider {
   };
 
   async isAvailable(): Promise<boolean> {
-    try { return (await fetch('https://smails.dev/email-api', { method: 'HEAD' })).ok; }
+    try { return (await providerFetch('https://smails.dev/email-api', { method: 'HEAD' })).ok; }
     catch { return false; }
   }
 
   async createMailbox(): Promise<Mailbox> {
-    const data = await json(await fetch(BASE, { method: 'POST' }));
+    const data = await json(await providerFetch(BASE, { method: 'POST' }));
     if (!data.address || !data.token) throw new Error('Invalid smails mailbox response');
     return { id: data.address, address: data.address, token: data.token,
       providerId: this.id, createdAt: Date.now() };
@@ -43,14 +44,14 @@ export class SmailsProvider implements EmailProvider {
   }
 
   async getMessages(mailbox: Mailbox): Promise<EmailMessage[]> {
-    const data = await json(await fetch(`${BASE}/messages`, { headers: this.headers(mailbox) }));
+    const data = await json(await providerFetch(`${BASE}/messages`, { headers: this.headers(mailbox) }));
     const items = Array.isArray(data) ? data : data.messages;
     if (!Array.isArray(items)) throw new Error('Invalid smails messages response');
     return items.map((item: any) => this.normalize(item, mailbox));
   }
 
   async getMessage(mailbox: Mailbox, messageId: string): Promise<EmailMessage> {
-    const data = await json(await fetch(`${BASE}/messages/${encodeURIComponent(messageId)}`, { headers: this.headers(mailbox) }));
+    const data = await json(await providerFetch(`${BASE}/messages/${encodeURIComponent(messageId)}`, { headers: this.headers(mailbox) }));
     return this.normalize(data.message || data, mailbox);
   }
 }

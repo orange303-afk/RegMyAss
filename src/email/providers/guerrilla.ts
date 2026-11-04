@@ -1,10 +1,11 @@
 /**
- * QuickPass - Guerrilla Mail Email Provider
+ * RegMyAss - Guerrilla Mail Email Provider
  * API Docs: https://www.guerrillamail.com/GuerrillaMailAPI.html
  */
 
 import { EmailMessage, EmailProviderCapabilities, Mailbox } from '../../shared/types';
 import { EmailProvider } from '../provider.interface';
+import { providerFetch } from '../http';
 import { createError } from '../../shared/errors';
 
 export class GuerrillaMailProvider implements EmailProvider {
@@ -23,7 +24,7 @@ export class GuerrillaMailProvider implements EmailProvider {
 
   public async isAvailable(): Promise<boolean> {
     try {
-      const res = await fetch(`${this.baseUrl}?f=get_email_address&lang=en`);
+      const res = await providerFetch(`${this.baseUrl}?f=get_email_address&lang=en`);
       return res.ok;
     } catch {
       return false;
@@ -32,7 +33,7 @@ export class GuerrillaMailProvider implements EmailProvider {
 
   public async createMailbox(): Promise<Mailbox> {
     try {
-      const res = await fetch(`${this.baseUrl}?f=get_email_address&lang=en`);
+      const res = await providerFetch(`${this.baseUrl}?f=get_email_address&lang=en`);
       if (!res.ok) {
         throw createError('PROVIDER_UNAVAILABLE', `Guerrilla Mail error: ${res.status}`);
       }
@@ -50,7 +51,7 @@ export class GuerrillaMailProvider implements EmailProvider {
         providerId: this.id,
       };
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('MAILBOX_CREATION_FAILED', `Guerrilla Mail creation failed: ${err.message}`, {
         recoverable: true,
       });
@@ -63,7 +64,7 @@ export class GuerrillaMailProvider implements EmailProvider {
     }
 
     try {
-      const res = await fetch(`${this.baseUrl}?f=check_email&seq=0&sid_token=${encodeURIComponent(mailbox.token)}`);
+      const res = await providerFetch(`${this.baseUrl}?f=check_email&seq=0&sid_token=${encodeURIComponent(mailbox.token)}`);
       if (!res.ok) {
         throw createError('PROVIDER_UNAVAILABLE', `Guerrilla check_email error: ${res.status}`);
       }
@@ -83,7 +84,7 @@ export class GuerrillaMailProvider implements EmailProvider {
         receivedAt: item.mail_timestamp ? Number(item.mail_timestamp) * 1000 : Date.now(),
       }));
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('PROVIDER_UNAVAILABLE', `Failed to check Guerrilla emails: ${err.message}`);
     }
   }
@@ -94,7 +95,7 @@ export class GuerrillaMailProvider implements EmailProvider {
     }
 
     try {
-      const res = await fetch(
+      const res = await providerFetch(
         `${this.baseUrl}?f=fetch_email&email_id=${encodeURIComponent(messageId)}&sid_token=${encodeURIComponent(
           mailbox.token
         )}`
@@ -116,7 +117,7 @@ export class GuerrillaMailProvider implements EmailProvider {
         receivedAt: item.mail_timestamp ? Number(item.mail_timestamp) * 1000 : Date.now(),
       };
     } catch (err: any) {
-      if (err.name === 'QuickPassError') throw err;
+      if (err.name === 'RegMyAssError') throw err;
       throw createError('PROVIDER_UNAVAILABLE', `Failed to fetch Guerrilla email: ${err.message}`);
     }
   }
