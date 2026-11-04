@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && tsx scripts/build.ts",
     "serve:test": "python3 -m http.server 8080 --directory test-pages",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint": "biome lint src scripts",
+    "format": "biome format --write src scripts",
+    "check": "biome check src scripts"
   },
   "keywords": [
     "chrome-extension",
@@ -24,6 +27,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
     "@tailwindcss/vite": "^4.3.3",
     "@types/chrome": "^0.3.6",
     "@types/node": "^26.6.5",
