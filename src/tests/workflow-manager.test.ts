@@ -27,7 +27,7 @@ describe('WorkflowManager', () => {
     };
 
     mockVerificationManager = {
-      waitForVerification: vi.fn().mockResolvedValue({
+      pollOnce: vi.fn().mockResolvedValue({
         message: { id: 'msg_1', subject: 'Verify' },
         verification: { type: 'code', code: '123456', confidence: 0.9 },
       }),
@@ -59,7 +59,6 @@ describe('WorkflowManager', () => {
       providerId: 'mail-tm',
       startedAt: Date.now(),
       updatedAt: Date.now(),
-      retryCount: 0,
     };
 
     await workflowManager.cancelProcess();
@@ -83,7 +82,7 @@ describe('WorkflowManager', () => {
   it('waits for form submission when the email code is required first', async () => {
     (workflowManager as any).activeProcess = {
       processId: 'staged', origin: 'https://example.com', tabId: 1, frameId: 7,
-      providerId: 'mail-tm', state: 'awaiting_email', startedAt: Date.now(), updatedAt: Date.now(), retryCount: 0,
+      providerId: 'mail-tm', state: 'awaiting_email', startedAt: Date.now(), updatedAt: Date.now(),
       emailBeforeSubmit: true,
       mailbox: { id: 'mb_1', address: 'test@mail.tm', providerId: 'mail-tm', createdAt: Date.now() },
       accountData: { email: 'test@mail.tm', username: 'test', password: 'password', origin: 'https://example.com', providerId: 'mail-tm' },
@@ -96,5 +95,22 @@ describe('WorkflowManager', () => {
     expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(1, {
       type: 'ENTER_VERIFICATION_CODE_REQUEST', payload: { code: '123456' },
     }, { frameId: 7 });
+  });
+
+  it('fails with EMAIL_TIMEOUT when the polling deadline passes without a message', async () => {
+    mockVerificationManager.pollOnce = vi.fn().mockResolvedValue(null);
+    (workflowManager as any).activeProcess = {
+      processId: 'timeout', origin: 'https://example.com', tabId: 1, frameId: 0,
+      providerId: 'mail-tm', state: 'awaiting_email', startedAt: Date.now(), updatedAt: Date.now(),
+      mailbox: { id: 'mb_1', address: 'test@mail.tm', providerId: 'mail-tm', createdAt: Date.now() },
+      accountData: { email: 'test@mail.tm', username: 'test', password: 'password', origin: 'https://example.com', providerId: 'mail-tm' },
+      emailPollDeadline: Date.now() - 1000,
+    };
+    mockProviderManager.getProvider.mockReturnValue({ id: 'mail-tm' });
+
+    await workflowManager.handleEmailAlarm({ ...DEFAULT_SETTINGS });
+
+    expect(workflowManager.getActiveProcess()?.state).toBe('failed');
+    expect(workflowManager.getActiveProcess()?.lastErrorCode).toBe('EMAIL_TIMEOUT');
   });
 });

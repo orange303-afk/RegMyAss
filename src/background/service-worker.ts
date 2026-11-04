@@ -1,5 +1,5 @@
 /**
- * QuickPass - Background Service Worker
+ * RegMyAss - Background Service Worker
  * Manifest V3 entry point handling lifecycle, messaging, and automation orchestration.
  */
 
@@ -8,9 +8,9 @@ import { ProviderManager } from '../email/provider-manager';
 import { VerificationManager } from '../email/verification-manager';
 import { AccountManager } from '../accounts/account-manager';
 import { AppDatabase } from '../storage/database';
-import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
+import { DEFAULT_SETTINGS, STORAGE_KEYS, ALARMS } from '../shared/constants';
 import { ExtensionMessage } from '../shared/messages';
-import { UserSettings } from '../shared/types';
+import { FieldPurpose, UserSettings } from '../shared/types';
 
 // Instantiate singletons
 const database = new AppDatabase();
@@ -274,25 +274,49 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 
       case 'LOGIN_EXISTING_ACCOUNT': {
         const acc = await database.getAccountById(message.payload.accountId);
-        if (acc) {
-          // Send login command to content script
-          chrome.tabs.sendMessage(message.payload.tabId, {
-            type: 'FILL_FORM_REQUEST',
-            payload: {
-              accountData: {
-                email: acc.email,
-                username: acc.username || '',
-                password: '', // filled from browser password manager
-                origin: acc.origin,
-                providerId: acc.providerId,
-              },
-              fields: [
-                { selector: 'input[type="email"], input[name*="user"], input[name*="email"]', purpose: 'email' },
-              ],
-            },
-          }).catch(() => {});
+        if (!acc) {
+          sendResponse({ success: false, error: 'Account not found' });
+          break;
         }
-        sendResponse({ success: true });
+
+        // The extension stores the account email/username; the site password lives
+        // in Chrome's password manager, so only the identifier fields are filled
+        // here and Chrome (or the user) completes the password.
+        const fields: Array<{ selector: string; purpose: FieldPurpose }> = [
+          {
+            selector:
+              'input[type="email"], input[name*="email"], input[name*="user"], input[id*="email"], input[id*="user"]',
+            purpose: 'email',
+          },
+        ];
+        if (acc.username) {
+          fields.push({
+            selector: 'input[name*="username"], input[id*="username"], input[name*="login"], input[id*="login"]',
+            purpose: 'username',
+          });
+        }
+
+        try {
+          const response: any = await workflowManager.sendTabMessageWithInjection(
+            message.payload.tabId,
+            {
+              type: 'FILL_FORM_REQUEST',
+              payload: {
+                accountData: {
+                  email: acc.email,
+                  username: acc.username || '',
+                  password: '',
+                  origin: acc.origin,
+                  providerId: acc.providerId,
+                },
+                fields,
+              },
+            }
+          );
+          sendResponse({ success: Boolean(response?.payload?.success) });
+        } catch (err: any) {
+          sendResponse({ success: false, error: err?.message || 'Could not fill login form' });
+        }
         break;
       }
 
@@ -359,4 +383,15 @@ chrome.tabs.onRemoved.addListener((closedTabId) => {
   if (process && process.tabId === closedTabId) {
     workflowManager.cancelProcess();
   }
+});
+
+// Watchdog alarm: resumes email polling if the service worker was terminated
+// while waiting for a verification email.
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== ALARMS.EMAIL_POLL) return;
+  (async () => {
+    await stateReady;
+    const settings = await getStoredSettings();
+    await workflowManager.handleEmailAlarm(settings);
+  })().catch(console.error);
 });

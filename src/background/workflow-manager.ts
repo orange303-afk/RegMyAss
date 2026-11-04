@@ -1,21 +1,26 @@
 /**
- * QuickPass - Registration Workflow Manager
+ * RegMyAss - Registration Workflow Manager
  * State machine managing automated account registration with Manifest V3 lifecycle persistence.
  */
 
 import {
   ActiveProcess,
+  DetectedForm,
+  EmailMessage,
   GeneratedAccountData,
   RegistrationState,
   UserSettings,
 } from '../shared/types';
+import { ExtensionMessage } from '../shared/messages';
 import { ProviderManager } from '../email/provider-manager';
 import { VerificationManager } from '../email/verification-manager';
 import { AccountGenerator } from '../accounts/account-generator';
 import { AccountManager } from '../accounts/account-manager';
-import { STORAGE_KEYS } from '../shared/constants';
-import { QuickPassError } from '../shared/errors';
+import { ALARMS, EMAIL_POLL_INTERVAL_MS, STORAGE_KEYS } from '../shared/constants';
+import { ERROR_CODE_MESSAGES, RegMyAssError } from '../shared/errors';
 import { OwnMailProvider } from '../email/own-mail';
+import { VerificationData } from '../email/message-parser';
+import { getVaultMasterPassword } from '../storage/vault';
 import { t } from '../shared/i18n';
 
 export class WorkflowManager {
@@ -23,6 +28,7 @@ export class WorkflowManager {
   private providerManager: ProviderManager;
   private verificationManager: VerificationManager;
   private accountManager: AccountManager;
+  private isPolling = false;
 
   constructor(
     providerManager: ProviderManager = new ProviderManager(),
@@ -91,7 +97,7 @@ export class WorkflowManager {
   /**
    * Safely sends message to content script, dynamically injecting content.js if missing.
    */
-  public async sendTabMessageWithInjection(tabId: number, message: any, frameId = this.activeProcess?.frameId): Promise<any> {
+  public async sendTabMessageWithInjection(tabId: number, message: ExtensionMessage, frameId = this.activeProcess?.frameId): Promise<any> {
     try {
       return await chrome.tabs.sendMessage(tabId, message, frameId === undefined ? undefined : { frameId });
     } catch (err: any) {
@@ -110,7 +116,7 @@ export class WorkflowManager {
             return await chrome.tabs.sendMessage(tabId, message, frameId === undefined ? undefined : { frameId });
           }
         } catch (injectionErr: any) {
-          throw new QuickPassError({
+          throw new RegMyAssError({
             code: 'TAB_CLOSED',
             userMessage:
               'Не удалось подключиться к странице. Пожалуйста, обновите вкладку (F5 / Cmd+R). Если вы открыли локальный файл (file://), разрешите расширению доступ к файловым ссылкам в chrome://extensions либо откройте тест через локальный сервер (http://localhost:8080).',
@@ -123,7 +129,7 @@ export class WorkflowManager {
     }
   }
 
-  private async scanRegistrationForm(tabId: number): Promise<{ form: any; frameId: number } | null> {
+  private async scanRegistrationForm(tabId: number): Promise<{ form: DetectedForm; frameId: number } | null> {
     const frames = await chrome.webNavigation.getAllFrames({ tabId }) || [{ frameId: 0 }];
     for (const frame of frames) {
       try {
@@ -157,18 +163,26 @@ export class WorkflowManager {
       state: 'detecting',
       startedAt: Date.now(),
       updatedAt: Date.now(),
-      retryCount: 0,
     };
 
     await this.updateState('detecting');
 
     try {
+      if (settings.storageMode === 'encrypted_local' && !(await getVaultMasterPassword())) {
+        throw new RegMyAssError({
+          code: 'STORAGE_LOCKED',
+          userMessage: ERROR_CODE_MESSAGES.STORAGE_LOCKED,
+          recoverable: true,
+          suggestedAction: 'unlock_vault',
+        });
+      }
+
       // 1. Scan page for form (with dynamic script injection if needed)
       const scanResult = await this.scanRegistrationForm(tabId);
       const detectedForm = scanResult?.form;
 
       if (!detectedForm || detectedForm.fields.length === 0) {
-        throw new QuickPassError({
+        throw new RegMyAssError({
           code: 'FORM_NOT_FOUND',
           userMessage: 'Форма регистрации на странице не обнаружена.',
           recoverable: false,
@@ -206,7 +220,7 @@ export class WorkflowManager {
       });
 
       if (!fillResponse?.payload?.success) {
-        throw new QuickPassError({
+        throw new RegMyAssError({
           code: 'MISSING_REQUIRED_FIELD',
           userMessage: 'Не удалось заполнить поля регистрационной формы.',
           recoverable: true,
@@ -333,59 +347,134 @@ export class WorkflowManager {
       return;
     }
 
+    // Persist the deadline so a restarted service worker can resume polling.
+    await this.updateState('awaiting_email', {
+      emailPollDeadline: Date.now() + settings.emailTimeoutSeconds * 1000,
+    });
+
+    // Watchdog alarm wakes the service worker if it is terminated mid-poll.
+    await chrome.alarms.create(ALARMS.EMAIL_POLL, { periodInMinutes: 0.5 });
+
+    await this.runEmailPollLoop(settings);
+  }
+
+  /**
+   * Runs the in-memory polling loop. On success it continues the workflow; if
+   * the service worker is killed, chrome.alarms wakes it again via
+   * handleEmailAlarm, which re-enters this loop.
+   */
+  private async runEmailPollLoop(settings: UserSettings): Promise<void> {
+    if (this.isPolling) return;
+    if (!this.activeProcess || this.activeProcess.state !== 'awaiting_email') return;
+    if (this.activeProcess.mailbox?.id.startsWith('manual:')) return;
+
+    this.isPolling = true;
+    try {
+      const deadline = this.activeProcess.emailPollDeadline ?? Date.now() + settings.emailTimeoutSeconds * 1000;
+
+      while (this.activeProcess && this.activeProcess.state === 'awaiting_email' && Date.now() < deadline) {
+        const done = await this.pollEmailOnce(settings);
+        if (done) return;
+        await new Promise((resolve) => setTimeout(resolve, EMAIL_POLL_INTERVAL_MS));
+      }
+
+      if (this.activeProcess && this.activeProcess.state === 'awaiting_email') {
+        throw new RegMyAssError({
+          code: 'EMAIL_TIMEOUT',
+          userMessage: `Письмо подтверждения не получено за ${settings.emailTimeoutSeconds} сек. Вы можете запросить повторную отправку на сайте.`,
+          recoverable: true,
+          suggestedAction: 'retry',
+        });
+      }
+    } catch (err: any) {
+      await this.handleWorkflowError(err);
+    } finally {
+      this.isPolling = false;
+    }
+  }
+
+  /**
+   * Resumes polling after the watchdog alarm fires (e.g. the service worker
+   * was terminated while awaiting the verification email).
+   */
+  public async handleEmailAlarm(settings: UserSettings): Promise<void> {
+    if (this.isPolling) return;
+    if (!this.activeProcess || this.activeProcess.state !== 'awaiting_email') return;
+    await this.runEmailPollLoop(settings);
+  }
+
+  /**
+   * Runs a single polling pass and continues the workflow when the verification
+   * message arrives. Returns true when the workflow progressed, false when no
+   * message was found yet.
+   */
+  private async pollEmailOnce(settings: UserSettings): Promise<boolean> {
+    if (!this.activeProcess || !this.activeProcess.mailbox) return true;
 
     const provider = this.providerManager.getProvider(this.activeProcess.providerId);
     if (!provider) {
-      throw new QuickPassError({
+      throw new RegMyAssError({
         code: 'PROVIDER_UNAVAILABLE',
         userMessage: 'Почтовый сервис недоступен для проверки входящих сообщений.',
         recoverable: false,
       });
     }
 
-    try {
-      const result = await this.verificationManager.waitForVerification({
-        mailbox: this.activeProcess.mailbox,
-        provider,
-        startedAt: this.activeProcess.startedAt,
-        timeoutSeconds: settings.emailTimeoutSeconds,
-        targetOrigin: this.activeProcess.origin,
-        onProgress: (elapsed) => {
-          this.updateState('awaiting_email', { emailWaitSeconds: elapsed });
-        },
-      });
+    const result = await this.verificationManager.pollOnce({
+      mailbox: this.activeProcess.mailbox,
+      provider,
+      startedAt: this.activeProcess.startedAt,
+      timeoutSeconds: settings.emailTimeoutSeconds,
+      targetOrigin: this.activeProcess.origin,
+      onProgress: (elapsed) => {
+        this.updateState('awaiting_email', { emailWaitSeconds: elapsed });
+      },
+    });
 
-      await this.updateState('verifying', {
-        verificationCode: result.verification.code,
-        verificationLink: result.verification.link,
-      });
+    if (!result) return false;
 
-      // If OTP code: enter into page
-      if (result.verification.code) {
-        await this.sendTabMessageWithInjection(this.activeProcess.tabId, {
-          type: 'ENTER_VERIFICATION_CODE_REQUEST',
-          payload: { code: result.verification.code },
-        }).catch(() => {});
-      }
+    await this.completeEmailVerification(result, settings);
+    return true;
+  }
 
-      // If link: activate link in tab or background
-      if (result.verification.link) {
-        await chrome.tabs.create({ url: result.verification.link, active: false });
-      }
+  /**
+   * Applies a received verification result: fills the OTP code and/or opens the
+   * confirmation link, then continues or finalizes the registration.
+   */
+  private async completeEmailVerification(
+    result: { message: EmailMessage; verification: VerificationData },
+    settings: UserSettings
+  ): Promise<void> {
+    if (!this.activeProcess) return;
 
-      if (this.activeProcess.emailBeforeSubmit) {
-        if (settings.confirmBeforeSubmit) {
-          await this.updateState('awaiting_consent');
-        } else {
-          await this.continueSubmission(settings);
-        }
-        return;
-      }
+    await this.updateState('verifying', {
+      verificationCode: result.verification.code,
+      verificationLink: result.verification.link,
+    });
 
-      await this.finalizeRegistration(settings);
-    } catch (err: any) {
-      await this.handleWorkflowError(err);
+    // If OTP code: enter into page
+    if (result.verification.code) {
+      await this.sendTabMessageWithInjection(this.activeProcess.tabId, {
+        type: 'ENTER_VERIFICATION_CODE_REQUEST',
+        payload: { code: result.verification.code },
+      }).catch(() => {});
     }
+
+    // If link: activate link in tab or background
+    if (result.verification.link) {
+      await chrome.tabs.create({ url: result.verification.link, active: false });
+    }
+
+    if (this.activeProcess.emailBeforeSubmit) {
+      if (settings.confirmBeforeSubmit) {
+        await this.updateState('awaiting_consent');
+      } else {
+        await this.continueSubmission(settings);
+      }
+      return;
+    }
+
+    await this.finalizeRegistration(settings);
   }
 
   /**
@@ -397,19 +486,26 @@ export class WorkflowManager {
     await this.updateState('logging_in');
 
     // Save account record
+    const masterPassword = settings.storageMode === 'encrypted_local'
+      ? await getVaultMasterPassword()
+      : undefined;
+
     await this.accountManager.saveAccount(
       this.activeProcess.accountData,
       this.activeProcess.mailbox,
-      settings
+      settings,
+      masterPassword
     );
 
     await this.updateState('completed');
+
+    await chrome.alarms.clear(ALARMS.EMAIL_POLL);
 
     chrome.notifications.create({
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon48.png'),
       title: t(settings.locale, 'RegMyAss: Регистрация завершена!'),
-      message: settings.locale === 'es' ? `Cuenta ${this.activeProcess.accountData.email} creada correctamente.` : `Account ${this.activeProcess.accountData.email} created successfully.`,
+      message: t(settings.locale, 'Аккаунт {email} успешно создан.').replace('{email}', this.activeProcess.accountData.email),
     });
   }
 
@@ -457,19 +553,26 @@ export class WorkflowManager {
   public async cancelProcess(): Promise<void> {
     if (!this.activeProcess) return;
     await this.updateState('cancelled');
+    await chrome.alarms.clear(ALARMS.EMAIL_POLL);
     await chrome.storage.local.remove(STORAGE_KEYS.ACTIVE_PROCESS);
     this.activeProcess = null;
     this.broadcastState();
   }
 
   private async handleWorkflowError(err: any): Promise<void> {
-    const message = err.userMessage || err.message || 'Неизвестная ошибка регистрации';
+    // Prefer an already-localized (Russian) user message; otherwise map the error
+    // code to a canonical user-facing message so provider text never leaks raw.
+    const message = err instanceof RegMyAssError
+      ? (/[А-Яа-яЁё]/.test(err.userMessage || '') ? err.userMessage : ERROR_CODE_MESSAGES[err.code])
+      : ERROR_CODE_MESSAGES.UNKNOWN_ERROR;
     console.error('Workflow error:', err);
+
+    await chrome.alarms.clear(ALARMS.EMAIL_POLL);
 
     if (this.activeProcess) {
       await this.updateState('failed', {
         lastError: message,
-        lastErrorCode: err instanceof QuickPassError ? err.code : 'UNKNOWN_ERROR',
+        lastErrorCode: err instanceof RegMyAssError ? err.code : 'UNKNOWN_ERROR',
         failedAtState: this.activeProcess.state,
       });
     }

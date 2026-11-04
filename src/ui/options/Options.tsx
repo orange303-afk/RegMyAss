@@ -4,9 +4,19 @@ import {
   StoredAccount,
   UserSettings,
 } from '../../shared/types';
-import { DEFAULT_SETTINGS, DONATE_URL } from '../../shared/constants';
+import { DEFAULT_SETTINGS, DONATE_URL, STORAGE_KEYS } from '../../shared/constants';
 import { translateError } from '../../shared/i18n';
 import { AddressGenerator } from '../../accounts/address-generator';
+import { VaultEncryption } from '../../storage/encryption';
+import { VaultPanel } from './VaultPanel';
+import {
+  clearVaultMasterPassword,
+  getVaultMasterPassword,
+  initializeVault,
+  isVaultInitialized,
+  setVaultMasterPassword,
+  verifyVaultPassword,
+} from '../../storage/vault';
 import {
   Mail,
   Sliders,
@@ -17,6 +27,7 @@ import {
   Download,
   RefreshCw,
   Lock,
+  Copy,
   User,
   Sparkles,
   Heart,
@@ -45,6 +56,11 @@ export const Options: React.FC = () => {
     loadSettings();
     loadAccounts();
     loadLogs();
+    getVaultMasterPassword()
+      .then((password) => {
+        if (password) setVaultUnlocked(true);
+      })
+      .catch(() => {});
   }, []);
 
   const loadSettings = async () => {
@@ -71,9 +87,9 @@ export const Options: React.FC = () => {
 
   const loadLogs = async () => {
     try {
-      const res = await chrome.storage.local.get('quickpass_logs');
-      if (res.quickpass_logs) {
-        setLogs(res.quickpass_logs as DiagnosticLog[]);
+      const res = await chrome.storage.local.get(STORAGE_KEYS.DIAGNOSTIC_LOGS);
+      if (res[STORAGE_KEYS.DIAGNOSTIC_LOGS]) {
+        setLogs(res[STORAGE_KEYS.DIAGNOSTIC_LOGS] as DiagnosticLog[]);
       }
     } catch (e) {
       console.warn('Failed to load logs:', e);
@@ -92,6 +108,61 @@ export const Options: React.FC = () => {
       setTimeout(() => setSavedSuccess(false), 2000);
     } catch (e) {
       console.error('Failed to save settings:', e);
+    }
+  };
+
+  const handleUnlockVault = async () => {
+    if (masterPassword.length < 8) {
+      setVaultMessage(tr('Пароль должен содержать минимум 8 символов'));
+      return;
+    }
+
+    try {
+      const initialized = await isVaultInitialized();
+      if (!initialized) {
+        await initializeVault(masterPassword);
+      } else if (!(await verifyVaultPassword(masterPassword))) {
+        setVaultMessage(tr('Неверный мастер-пароль'));
+        return;
+      }
+
+      await setVaultMasterPassword(masterPassword);
+      setVaultUnlocked(true);
+      setVaultMessage(tr('Хранилище разблокировано'));
+      await saveSettings({ isVaultConfigured: true });
+    } catch (e) {
+      console.error('Failed to unlock vault:', e);
+      setVaultMessage(tr('Не удалось разблокировать хранилище'));
+    }
+  };
+
+  const handleLockVault = async () => {
+    await clearVaultMasterPassword();
+    VaultEncryption.lockVault();
+    setVaultUnlocked(false);
+    setMasterPassword('');
+    setVaultMessage(tr('Хранилище заблокировано'));
+  };
+
+  const copyAccountPassword = async (acc: StoredAccount) => {
+    if (!acc.encryptedPassword || !acc.iv || !acc.salt) return;
+
+    const password = masterPassword || (await getVaultMasterPassword());
+    if (!password) {
+      setVaultMessage(tr('Введите мастер-пароль, чтобы скопировать пароль'));
+      return;
+    }
+
+    try {
+      const decrypted = await VaultEncryption.decrypt(
+        { ciphertext: acc.encryptedPassword, iv: acc.iv, salt: acc.salt },
+        password
+      );
+      await navigator.clipboard.writeText(decrypted);
+      setVaultMessage(tr('Пароль скопирован'));
+    } catch (e) {
+      console.error('Failed to decrypt account password:', e);
+      setVaultMessage(tr('Не удалось расшифровать пароль'));
     }
   };
 
@@ -795,43 +866,15 @@ export const Options: React.FC = () => {
 
                 {/* Local Vault Configuration */}
                 {settings.storageMode === 'encrypted_local' && (
-                  <div className="p-4 bg-slate-800/40 border border-slate-800 rounded-xl space-y-3">
-                    <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-indigo-400" />
-                      <span>{tr('Мастер-пароль хранилища')}</span>
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {tr('Мастер-пароль никогда не сохраняется на диске. Он используется только в оперативной памяти для вычисления ключа расшифровки.')}
-                    </p>
-
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="password"
-                        placeholder={tr('Введите мастер-пароль')}
-                        value={masterPassword}
-                        onChange={(e) => setMasterPassword(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 text-xs text-white rounded-lg px-3 py-2 flex-1 focus:outline-none focus:border-indigo-500"
-                      />
-                      <button
-                        onClick={() => {
-                          if (masterPassword.length < 8) {
-                            setVaultMessage(tr('Пароль должен содержать минимум 8 символов'));
-                            return;
-                          }
-                          setVaultUnlocked(true);
-                          setVaultMessage(tr('Хранилище разблокировано'));
-                          saveSettings({ isVaultConfigured: true });
-                        }}
-                        className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-xs font-medium text-white rounded-lg transition-colors cursor-pointer"
-                      >
-                        {vaultUnlocked ? tr('Обновить') : tr('Разблокировать')}
-                      </button>
-                    </div>
-
-                    {vaultMessage && (
-                      <p className="text-xs text-indigo-400">{vaultMessage}</p>
-                    )}
-                  </div>
+                  <VaultPanel
+                    tr={tr}
+                    masterPassword={masterPassword}
+                    onMasterPasswordChange={setMasterPassword}
+                    unlocked={vaultUnlocked}
+                    message={vaultMessage}
+                    onUnlock={handleUnlockVault}
+                    onLock={handleLockVault}
+                  />
                 )}
               </div>
             </div>
@@ -877,6 +920,15 @@ export const Options: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-2">
+                        {acc.encryptedPassword && (
+                          <button
+                            onClick={() => copyAccountPassword(acc)}
+                            className="p-1.5 text-slate-500 hover:text-indigo-300 hover:bg-indigo-950/30 rounded-lg transition-colors cursor-pointer"
+                            title={tr('Скопировать пароль')}
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           onClick={() => handleDeleteAccount(acc.id)}
                           className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer"
@@ -912,7 +964,7 @@ export const Options: React.FC = () => {
                   </button>
                   <button
                     onClick={() => {
-                      chrome.storage.local.set({ quickpass_logs: [] });
+                      chrome.storage.local.set({ [STORAGE_KEYS.DIAGNOSTIC_LOGS]: [] });
                       setLogs([]);
                     }}
                     className="px-2.5 py-1.5 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 text-xs rounded-lg flex items-center gap-1.5 border border-rose-800/60 transition-colors"
