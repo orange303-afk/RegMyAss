@@ -1,5 +1,5 @@
 /**
- * QuickPass - Account Generator
+ * RegMyAss - Account Generator
  * Cryptographically secure password and account data generation.
  */
 
@@ -173,13 +173,24 @@ export class AccountGenerator {
   }
 
   /**
-   * Returns a cryptographically secure random integer between min and max (inclusive).
+   * Returns a cryptographically secure random integer between min and max (inclusive)
+   * using rejection sampling to avoid modulo bias.
    */
   public static getRandomInt(min: number, max: number): number {
     const range = max - min + 1;
+    if (range <= 0) throw new RangeError(`Invalid random range [${min}, ${max}]`);
+
     const array = new Uint32Array(1);
-    crypto.getRandomValues(array);
-    return min + (array[0] % range);
+    // Rejection sampling: draw a 32-bit value and reject values in the final
+    // partial block so every result is equally likely.
+    const limit = Math.floor(0x100000000 / range) * range;
+    let value: number;
+    do {
+      crypto.getRandomValues(array);
+      value = array[0];
+    } while (value >= limit);
+
+    return min + (value % range);
   }
 
   /**

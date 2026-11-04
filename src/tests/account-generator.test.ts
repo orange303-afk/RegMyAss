@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { AccountGenerator } from '../accounts/account-generator';
 import { DEFAULT_SETTINGS } from '../shared/constants';
 
@@ -40,5 +40,35 @@ describe('AccountGenerator', () => {
     expect(data.username).toBeTruthy();
     expect(data.firstName).toBeTruthy();
     expect(data.lastName).toBeTruthy();
+  });
+
+  it('getRandomInt always returns values within the inclusive range', () => {
+    for (let i = 0; i < 1000; i++) {
+      const value = AccountGenerator.getRandomInt(2, 5);
+      expect(value).toBeGreaterThanOrEqual(2);
+      expect(value).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('getRandomInt retries when a rejected value is drawn (rejection sampling)', () => {
+    const original = crypto.getRandomValues.bind(crypto);
+    const calls: number[] = [];
+    // First draw falls into the rejected block (>= limit), second is valid.
+    const mock = vi.fn((array: Uint32Array) => {
+      const value = calls.length === 0 ? 0xffffffff : 1;
+      calls.push(value);
+      array[0] = value;
+      return array;
+    });
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(mock as any);
+
+    const value = AccountGenerator.getRandomInt(0, 2); // range=3, limit = floor(2^32/3)*3
+
+    vi.spyOn(crypto, 'getRandomValues').mockRestore();
+    void original;
+
+    expect(calls.length).toBeGreaterThan(1);
+    expect(value).toBeGreaterThanOrEqual(0);
+    expect(value).toBeLessThanOrEqual(2);
   });
 });
