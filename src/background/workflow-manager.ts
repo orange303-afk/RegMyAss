@@ -16,7 +16,7 @@ import { ProviderManager } from '../email/provider-manager';
 import { VerificationManager } from '../email/verification-manager';
 import { AccountGenerator } from '../accounts/account-generator';
 import { AccountManager } from '../accounts/account-manager';
-import { ALARMS, EMAIL_POLL_INTERVAL_MS, STORAGE_KEYS } from '../shared/constants';
+import { ALARMS, EMAIL_POLL_INTERVAL_MS, isSensitiveHost, STORAGE_KEYS } from '../shared/constants';
 import { ERROR_CODE_MESSAGES, RegMyAssError } from '../shared/errors';
 import { OwnMailProvider } from '../email/own-mail';
 import { VerificationData } from '../email/message-parser';
@@ -168,6 +168,14 @@ export class WorkflowManager {
     await this.updateState('detecting');
 
     try {
+      if (isSensitiveHost(origin)) {
+        throw new RegMyAssError({
+          code: 'PERMISSION_DENIED',
+          userMessage: 'RegMyAss не работает на сайтах банков и платёжных систем.',
+          recoverable: false,
+        });
+      }
+
       if (settings.storageMode === 'encrypted_local' && !(await getVaultMasterPassword())) {
         throw new RegMyAssError({
           code: 'STORAGE_LOCKED',

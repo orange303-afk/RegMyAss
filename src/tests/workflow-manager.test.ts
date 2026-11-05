@@ -97,6 +97,13 @@ describe('WorkflowManager', () => {
     }, { frameId: 7 });
   });
 
+  it('refuses to start registration on a banking site', async () => {
+    await workflowManager.startRegistration('https://www.paypal.com', 1, DEFAULT_SETTINGS);
+
+    expect(workflowManager.getActiveProcess()?.state).toBe('failed');
+    expect(workflowManager.getActiveProcess()?.lastErrorCode).toBe('PERMISSION_DENIED');
+  });
+
   it('fails with EMAIL_TIMEOUT when the polling deadline passes without a message', async () => {
     mockVerificationManager.pollOnce = vi.fn().mockResolvedValue(null);
     (workflowManager as any).activeProcess = {

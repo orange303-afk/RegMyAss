@@ -206,6 +206,7 @@ const messages: Record<string, [string, string]> = {
   'Пароль скопирован': ['Password copied', 'Contraseña copiada'],
   'Не удалось расшифровать пароль': ['Could not decrypt the password', 'No se pudo descifrar la contraseña'],
   'Скопировать пароль': ['Copy password', 'Copiar contraseña'],
+  'RegMyAss не работает на сайтах банков и платёжных систем.': ['RegMyAss does not run on banking and payment sites.', 'RegMyAss no funciona en sitios bancarios ni de pago.'],
 };
 
 export function t(locale: Locale | undefined, key: string): string {
