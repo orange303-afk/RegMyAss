@@ -2,7 +2,7 @@
 
 Last updated: December 8, 2026
 
-RegMyAss is a Chrome extension that helps you fill website registration forms, use a temporary or user-provided email address, check supported temporary inboxes for verification messages, and save account details. This policy describes the extension's data handling in version 1.4.1.
+RegMyAss is a Chrome extension that helps you fill website registration forms, use a temporary or user-provided email address, check supported temporary inboxes for verification messages, and save account details. This policy describes the extension's data handling in version 1.5.0.
 
 ## Data the extension handles
 

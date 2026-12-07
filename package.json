@@ -1,6 +1,6 @@
 {
   "name": "regmyass",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "RegMyAss - Chrome Extension for automated account registration",
   "type": "module",
   "scripts": {
