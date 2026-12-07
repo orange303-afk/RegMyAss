@@ -4,8 +4,9 @@
   "description": "RegMyAss - Chrome Extension for automated account registration",
   "type": "module",
   "scripts": {
-    "dev": "tsx scripts/build.ts",
+    "dev": "tsx scripts/build.ts --test-hooks",
     "build": "tsc --noEmit && tsx scripts/build.ts",
+    "build:test": "tsc --noEmit && tsx scripts/build.ts --test-hooks",
     "serve:test": "python3 -m http.server 8080 --directory test-pages",
     "test": "vitest run",
     "test:watch": "vitest",

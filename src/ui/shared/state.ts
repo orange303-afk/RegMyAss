@@ -15,6 +15,8 @@ const ACTIVE_STATES: RegistrationState[] = [
   'awaiting_captcha',
   'awaiting_email',
   'verifying',
+  'awaiting_site_confirmation',
+  'awaiting_vault_unlock',
   'logging_in',
 ];
 
@@ -47,6 +49,10 @@ export function getStateBadge(
       return { label: tr('Ожидание письма...'), color: 'text-purple-400', spin: true };
     case 'verifying':
       return { label: tr('Подтверждение...'), color: 'text-teal-400', spin: true };
+    case 'awaiting_site_confirmation':
+      return { label: tr('Проверьте сайт'), color: 'text-teal-300', spin: false };
+    case 'awaiting_vault_unlock':
+      return { label: tr('Хранилище заблокировано'), color: 'text-amber-300', spin: false };
     case 'logging_in':
       return { label: tr('Авторизация...'), color: 'text-blue-400', spin: true };
     case 'completed':

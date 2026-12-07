@@ -8,6 +8,7 @@ import { FormFiller } from './form-filler';
 import { LoginDetector } from './login-detector';
 import { CaptchaDetector } from './captcha-detector';
 import { DomObserver } from './dom-observer';
+import { OutcomeDetector } from './outcome-detector';
 import { ExtensionMessage } from '../shared/messages';
 
 (function initRegMyAssContent() {
@@ -90,6 +91,14 @@ import { ExtensionMessage } from '../shared/messages';
         const { code } = message.payload;
         const success = FormFiller.fillOtpCode(code);
         sendResponse({ type: 'ENTER_VERIFICATION_CODE_RESPONSE', payload: { success } });
+        return true;
+      }
+
+      case 'CHECK_REGISTRATION_OUTCOME_REQUEST': {
+        sendResponse({
+          type: 'CHECK_REGISTRATION_OUTCOME_RESPONSE',
+          payload: OutcomeDetector.snapshot(),
+        });
         return true;
       }
 

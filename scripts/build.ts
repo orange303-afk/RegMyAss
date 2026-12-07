@@ -10,6 +10,12 @@ const __dirname = dirname(__filename);
 const rootDir = resolve(__dirname, '..');
 const distDir = resolve(rootDir, 'dist');
 
+// Development mode compiles local test-page hooks (simulated email) into the
+// build; the default release build leaves them out.
+const useTestHooks = process.argv.includes('--test-hooks');
+const buildMode = useTestHooks ? 'development' : 'production';
+const define = { __TEST_HOOKS__: JSON.stringify(useTestHooks) };
+
 async function cleanDist() {
   if (fs.existsSync(distDir)) {
     fs.rmSync(distDir, { recursive: true, force: true });
@@ -35,6 +41,8 @@ async function runBuild() {
   console.log('📦 1/3 Building Popup and Options UI...');
   await build({
     root: rootDir,
+    mode: buildMode,
+    define,
     plugins: [react(), tailwindcss()],
     build: {
       outDir: distDir,
@@ -52,6 +60,8 @@ async function runBuild() {
   console.log('⚙️  2/3 Building Background Service Worker...');
   await build({
     root: rootDir,
+    mode: buildMode,
+    define,
     plugins: [],
     build: {
       outDir: distDir,
@@ -69,6 +79,8 @@ async function runBuild() {
   console.log('🛡️  3/3 Building Content Script...');
   await build({
     root: rootDir,
+    mode: buildMode,
+    define,
     plugins: [],
     build: {
       outDir: distDir,

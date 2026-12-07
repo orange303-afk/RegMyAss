@@ -12,6 +12,8 @@ export type RegistrationState =
   | 'awaiting_captcha'
   | 'awaiting_email'
   | 'verifying'
+  | 'awaiting_site_confirmation'
+  | 'awaiting_vault_unlock'
   | 'logging_in'
   | 'completed'
   | 'failed'
@@ -146,6 +148,11 @@ export interface ActiveProcess {
   origin: string;
   tabId: number;
   frameId?: number;
+  /**
+   * Chrome document id captured when the form was scanned. Used to make sure a
+   * delayed fill/submit/OTP action still targets the page it was prepared for.
+   */
+  documentId?: string;
   providerId: string;
   state: RegistrationState;
   startedAt: number;
@@ -161,6 +168,12 @@ export interface ActiveProcess {
   verificationLink?: string;
   emailWaitSeconds?: number;
   emailPollDeadline?: number;
+  /** True once the registration form was submitted; prevents a second submit. */
+  formSubmitted?: boolean;
+  /** Which CAPTCHA pause the workflow is in. */
+  captchaPhase?: 'before_submit' | 'after_submit';
+  /** True when the site outcome could not be detected automatically. */
+  outcomeUnknown?: boolean;
 }
 
 export interface UserSettings {

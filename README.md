@@ -11,8 +11,10 @@
 - Use a separate mailbox for registrations. The extension does not request access to your personal inbox.
 - For sites that require two-factor authentication on future sign-ins, use a permanent personal email address. Temporary inboxes may become unavailable.
 - Finds verification links and one-time codes in email; a confirmation link can be opened directly from the extension.
-- Pauses for manual CAPTCHA completion and asks before submitting forms when configured.
-- Can save account details with Chrome Password Manager or an encrypted local vault.
+- Reports the registration as completed only when the site outcome is confirmed; otherwise it asks you to check the site page instead of claiming success.
+- Pauses for manual CAPTCHA completion and asks before submitting forms when configured. A CAPTCHA is remembered as either before or after the form submit, so the form is never submitted twice.
+- Can save account details with Chrome Password Manager or an encrypted local vault. If the vault is locked when the account is ready, the password is not lost: unlock it and retry only the save step.
+- Keeps generated passwords, mailbox tokens and verification codes in session-only storage with a short lifetime; they are not written to the extension's persistent storage.
 - Offers English, Spanish and Russian interface languages in **Settings → Language**. New installations default to English.
 - On registration failure, **Report a problem** opens a prefilled GitHub issue draft with the site hostname, failure stage, error code, provider and extension version. Review and submit it yourself; credentials, email addresses and confirmation codes are excluded.
 
@@ -25,6 +27,8 @@ npm run build
 ```
 
 In Chrome, open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose the generated `dist` folder. Built files are excluded from Git.
+
+The release build (`npm run build`) does not include the local test hook that simulates a verification email. Use `npm run dev` or `npm run build:test` when working with the pages in `test-pages/`.
 
 **Support RegMyAss:** [Donate on Ko-fi](https://ko-fi.com/ilyaorange).
 
@@ -92,6 +96,7 @@ RegMyAss/
 │   │   ├── form-filler.ts      # Эмулятор ввода, совместимый с React/Vue
 │   │   ├── login-detector.ts   # Определение сессий и форм входа
 │   │   ├── captcha-detector.ts # Детектор reCAPTCHA, Turnstile, hCaptcha
+│   │   ├── outcome-detector.ts # Проверка результата регистрации на странице
 │   │   └── dom-observer.ts     # MutationObserver для динамических SPA
 │   ├── email/
 │   │   ├── provider.interface.ts # Базовый контракт EmailProvider
@@ -108,7 +113,9 @@ RegMyAss/
 │   │   └── account-manager.ts    # Менеджер аккаунтов и хранилища
 │   ├── storage/
 │   │   ├── database.ts           # Персистентное хранилище IndexedDB
-│   │   └── encryption.ts         # AES-256-GCM / PBKDF2 Web Crypto
+│   │   ├── encryption.ts         # AES-256-GCM / PBKDF2 Web Crypto
+│   │   ├── process-secrets.ts    # Временные секреты процесса (session storage)
+│   │   └── vault.ts              # Жизненный цикл мастер-пароля сейфа
 │   ├── ui/
 │   │   ├── popup/                # Интерфейс попапа расширения (React)
 │   │   └── options/              # Страница настроек и диагностика (React)
@@ -116,6 +123,7 @@ RegMyAss/
 │   │   ├── types.ts              # Строгие TypeScript интерфейсы
 │   │   ├── messages.ts           # Типизированный IPC протокол
 │   │   ├── errors.ts             # Каталог ошибок ошибок расширения
+│   │   ├── process-state.ts      # Отделение состояния процесса от секретов
 │   │   └── constants.ts          # Константы и настройки по умолчанию
 │   └── tests/                    # Набор юнит- и интеграционных тестов
 ├── test-pages/                   # 10 локальных тестовых сценариев
@@ -274,7 +282,7 @@ npm run build
 9. `test-pages/9-existing-account.html` — Проверка повторного посещения и предложения входа.
 10. `test-pages/10-registration-errors.html` — Обработка отказа сервера в регистрации.
 
-Для запуска тестовой лаборатории откройте `test-pages/index.html` в браузере Chrome с установленным расширением.
+Для запуска тестовой лаборатории соберите расширение с локальными тестовыми хуками (`npm run dev` или `npm run build:test`) и откройте `test-pages/index.html` в браузере Chrome с установленным расширением. Кнопка «Смоделировать письмо» доступна только в такой сборке и отсутствует в релизной.
 
 ### Автоматические модульные тесты:
 ```bash
@@ -300,6 +308,9 @@ npm test
 4. **Чувствительные сайты защищены:** домены интернет-банкинга и платежных систем (`paypal.com`, `stripe.com`, `sberbank.ru`, `tbank.ru` и др.) блокируются во время выполнения — расширение не запускает регистрацию на них.
 5. **Минимальные разрешения:** доступ к страницам предоставляется через `activeTab` только после явного действия пользователя (клик по иконке или контекстному меню); постоянных разрешений на все сайты нет.
 6. **Анти-абьюз:** Расширение не предназначено для спама или массовой генерации аккаунтов. Все действия выполняются строго по явной команде пользователя в текущей вкладке.
+7. **Временные секреты:** сгенерированный пароль, токены временного ящика, код и ссылка подтверждения хранятся только в `chrome.storage.session` с ограниченным сроком жизни и очищаются после завершения или отмены. В постоянное хранилище они не записываются; старые записи очищаются при запуске.
+8. **Честный результат:** успешная вставка кода не считается завершённой регистрацией. Расширение проверяет страницу сайта; если результат определить нельзя, оно просит пользователя подтвердить его. Ссылка подтверждения открывается только по явному клику, с показом домена.
+9. **Безопасная цель действий:** заполнение, отправка и ввод кода привязаны к конкретному процессу, вкладке, фрейму и документу. Запоздалые ответы после отмены или нового запуска игнорируются.
 
 ---
 

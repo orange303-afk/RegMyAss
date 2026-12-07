@@ -19,6 +19,8 @@ export type ErrorCode =
   | 'TAB_CLOSED'
   | 'PERMISSION_DENIED'
   | 'STORAGE_LOCKED'
+  | 'SESSION_EXPIRED'
+  | 'VERIFICATION_REJECTED'
   | 'NETWORK_ERROR'
   | 'UNKNOWN_ERROR';
 
@@ -82,6 +84,8 @@ export const ERROR_CODE_MESSAGES: Record<ErrorCode, string> = {
   TAB_CLOSED: 'Вкладка сайта была закрыта. Откройте её снова и повторите попытку.',
   PERMISSION_DENIED: 'Недостаточно разрешений для выполнения действия.',
   STORAGE_LOCKED: 'Хранилище заблокировано. Введите мастер-пароль.',
+  SESSION_EXPIRED: 'Сессия истекла, и пароль больше недоступен. Начните регистрацию заново.',
+  VERIFICATION_REJECTED: 'Сайт не подтвердил регистрацию. Проверьте код и попробуйте снова.',
   NETWORK_ERROR: 'Ошибка сети. Проверьте подключение и повторите попытку.',
   UNKNOWN_ERROR: 'Неизвестная ошибка регистрации',
 };

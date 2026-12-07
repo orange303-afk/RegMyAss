@@ -18,7 +18,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["chrome", "vitest/globals", "node"]
+    "types": ["chrome", "vitest/globals", "node", "vite/client"]
   },
   "include": ["src", "scripts", "vitest.config.ts"]
 }

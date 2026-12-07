@@ -46,6 +46,15 @@ export type ExtensionMessage =
   | { type: 'CAPTCHA_RESOLVED' }
   | { type: 'ENTER_VERIFICATION_CODE_REQUEST'; payload: { code: string } }
   | { type: 'ENTER_VERIFICATION_CODE_RESPONSE'; payload: { success: boolean } }
+  | { type: 'CHECK_REGISTRATION_OUTCOME_REQUEST' }
+  | {
+      type: 'CHECK_REGISTRATION_OUTCOME_RESPONSE';
+      payload: {
+        status: 'success' | 'failure' | 'unknown';
+        verificationInput: boolean;
+        registrationForm: boolean;
+      };
+    }
 
   // Popup / UI <-> Background
   | { type: 'GET_STATE_REQUEST'; payload?: { tabId?: number } }
@@ -62,13 +71,15 @@ export type ExtensionMessage =
   | { type: 'START_REGISTRATION'; payload: { origin: string; tabId: number; providerId?: string } }
   | { type: 'CONFIRM_SUBMIT'; payload: { processId: string } }
   | { type: 'CANCEL_PROCESS'; payload: { processId: string } }
-  | { type: 'MANUAL_COMPLETE_EMAIL'; payload?: { code?: string } }
-  | { type: 'SIMULATE_TEST_EMAIL' }
+  | { type: 'MANUAL_COMPLETE_EMAIL'; payload?: { code?: string; processId?: string } }
+  | { type: 'SIMULATE_TEST_EMAIL'; payload?: { processId?: string } }
   | { type: 'GET_INBOX_MESSAGES_REQUEST' }
   | { type: 'GET_FULL_MESSAGE_REQUEST'; payload: { messageId: string } }
-  | { type: 'RETRY_FILL_OTP'; payload: { code: string } }
+  | { type: 'RETRY_FILL_OTP'; payload: { code: string; processId?: string } }
+  | { type: 'CONFIRM_REGISTRATION_RESULT'; payload: { processId: string; confirmed: boolean } }
+  | { type: 'RETRY_SAVE_ACCOUNT'; payload: { processId: string } }
   | { type: 'LOGIN_EXISTING_ACCOUNT'; payload: { accountId: string; tabId: number } }
-  | { type: 'MANUAL_CAPTCHA_DONE'; payload: { processId: string } }
+  | { type: 'MANUAL_CAPTCHA_DONE'; payload?: { processId?: string } }
 
   // Options <-> Background
   | { type: 'GET_SETTINGS_REQUEST' }

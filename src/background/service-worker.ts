@@ -19,8 +19,14 @@ const verificationManager = new VerificationManager();
 const accountManager = new AccountManager(database);
 const workflowManager = new WorkflowManager(providerManager, verificationManager, accountManager);
 
-// Restore state on worker initialization
-const stateReady = workflowManager.restoreState().catch(console.error);
+// Local test-page hooks (simulated email) are compiled only into dev builds.
+// (flag imported from shared/build-flags)
+
+// Restore state on worker initialization, then drop legacy mailbox secrets
+// that older versions stored next to saved accounts.
+const stateReady = workflowManager.restoreState()
+  .then(() => accountManager.purgeMailboxSecrets())
+  .catch(console.error);
 chrome.storage.local.remove(['regmyass_oauth_outlook', 'regmyass_oauth_gmail']).catch(console.error);
 const MENU_ID = 'regmyass-open-window';
 const WINDOW_WIDTH = 390;
@@ -128,6 +134,23 @@ async function saveStoredSettings(newSettings: Partial<UserSettings>): Promise<v
   await chrome.storage.sync.set({ [STORAGE_KEYS.SETTINGS]: updated });
 }
 
+/**
+ * Rejects an action that belongs to an old or cancelled process, so delayed
+ * popup clicks cannot affect a newer registration.
+ */
+function respondIfStale(sendResponse: (value: unknown) => void, processId?: string): boolean {
+  if (workflowManager.isCurrentProcess(processId)) return false;
+  sendResponse({ success: false, error: 'PROCESS_STALE' });
+  return true;
+}
+
+// Loaded only in development builds; the dynamic import is dropped from release.
+if (__TEST_HOOKS__) {
+  import('./test-hooks')
+    .then(({ registerTestHooks }) => registerTestHooks(workflowManager, getStoredSettings, stateReady))
+    .catch(console.error);
+}
+
 // Global message handler
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
   (async () => {
@@ -180,43 +203,55 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
           message.payload.tabId,
           settings,
           message.payload.providerId
-        );
+        ).catch(console.error);
         sendResponse({ success: true });
         break;
       }
 
       case 'CONFIRM_SUBMIT': {
+        if (respondIfStale(sendResponse, message.payload?.processId)) return;
         const settings = await getStoredSettings();
-        workflowManager.continueSubmission(settings);
+        await workflowManager.continueSubmission(settings);
         sendResponse({ success: true });
         break;
       }
 
       case 'CANCEL_PROCESS': {
-        await workflowManager.cancelProcess();
-        sendResponse({ success: true });
+        const cancelled = await workflowManager.cancelProcess(message.payload?.processId);
+        sendResponse({ success: cancelled, error: cancelled ? undefined : 'PROCESS_STALE' });
         break;
       }
 
       case 'MANUAL_CAPTCHA_DONE':
       case 'CAPTCHA_RESOLVED': {
+        if (message.type === 'MANUAL_CAPTCHA_DONE' && respondIfStale(sendResponse, message.payload?.processId)) return;
         const settings = await getStoredSettings();
-        workflowManager.resumeAfterCaptcha(settings);
+        await workflowManager.resumeAfterCaptcha(settings);
         sendResponse({ success: true });
         break;
       }
 
       case 'MANUAL_COMPLETE_EMAIL': {
+        if (respondIfStale(sendResponse, message.payload?.processId)) return;
         const settings = await getStoredSettings();
         await workflowManager.manualCompleteEmail(settings, message.payload?.code);
         sendResponse({ success: true });
         break;
       }
 
-      case 'SIMULATE_TEST_EMAIL': {
+      case 'CONFIRM_REGISTRATION_RESULT': {
+        if (respondIfStale(sendResponse, message.payload.processId)) return;
         const settings = await getStoredSettings();
-        await workflowManager.simulateTestEmail(settings);
-        sendResponse({ success: true });
+        const handled = await workflowManager.confirmRegistrationResult(settings, message.payload.confirmed);
+        sendResponse({ success: handled, error: handled ? undefined : 'PROCESS_STALE' });
+        break;
+      }
+
+      case 'RETRY_SAVE_ACCOUNT': {
+        if (respondIfStale(sendResponse, message.payload.processId)) return;
+        const settings = await getStoredSettings();
+        const retried = await workflowManager.retrySaveAccount(settings);
+        sendResponse({ success: retried, error: retried ? undefined : 'PROCESS_STALE' });
         break;
       }
 
@@ -260,12 +295,13 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 
       case 'RETRY_FILL_OTP': {
         const process = workflowManager.getActiveProcess();
+        if (respondIfStale(sendResponse, message.payload?.processId)) return;
         if (process?.tabId) {
-          await workflowManager.sendTabMessageWithInjection(process.tabId, {
+          const response: any = await workflowManager.sendTabMessageWithInjection(process.tabId, {
             type: 'ENTER_VERIFICATION_CODE_REQUEST',
             payload: { code: message.payload.code },
           });
-          sendResponse({ success: true });
+          sendResponse({ success: Boolean(response?.payload?.success) });
         } else {
           sendResponse({ success: false });
         }

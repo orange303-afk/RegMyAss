@@ -107,6 +107,14 @@ export const Popup: React.FC = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const linkHost = (link: string): string => {
+    try {
+      return new URL(link).hostname;
+    } catch {
+      return '';
+    }
+  };
+
   const openVerificationLink = async (link: string) => {
     const safeLink = MessageParser.sanitizeUrl(link);
     if (!safeLink) return;
@@ -123,7 +131,7 @@ export const Popup: React.FC = () => {
     try {
       await chrome.runtime.sendMessage({
         type: 'RETRY_FILL_OTP',
-        payload: { code: activeProcess.verificationCode },
+        payload: { code: activeProcess.verificationCode, processId: activeProcess.processId },
       });
     } catch (e) {
       console.error(e);
@@ -247,7 +255,10 @@ export const Popup: React.FC = () => {
 
   const handleSimulateEmail = async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'SIMULATE_TEST_EMAIL' });
+      await chrome.runtime.sendMessage({
+        type: 'SIMULATE_TEST_EMAIL',
+        payload: { processId: activeProcess?.processId },
+      });
       await refreshState();
     } catch (err) {
       console.error(err);
@@ -256,7 +267,36 @@ export const Popup: React.FC = () => {
 
   const handleManualConfirmEmail = async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'MANUAL_COMPLETE_EMAIL', payload: { code: manualCode.trim() || undefined } });
+      await chrome.runtime.sendMessage({
+        type: 'MANUAL_COMPLETE_EMAIL',
+        payload: { code: manualCode.trim() || undefined, processId: activeProcess?.processId },
+      });
+      await refreshState();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleConfirmRegistration = async (confirmed: boolean) => {
+    if (!activeProcess) return;
+    try {
+      await chrome.runtime.sendMessage({
+        type: 'CONFIRM_REGISTRATION_RESULT',
+        payload: { processId: activeProcess.processId, confirmed },
+      });
+      await refreshState();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleRetrySave = async () => {
+    if (!activeProcess) return;
+    try {
+      await chrome.runtime.sendMessage({
+        type: 'RETRY_SAVE_ACCOUNT',
+        payload: { processId: activeProcess.processId },
+      });
       await refreshState();
     } catch (err) {
       console.error(err);
@@ -446,7 +486,7 @@ export const Popup: React.FC = () => {
               </div>
             )}
 
-            {activeProcess.verificationLink && (
+            {activeProcess.verificationLink && activeProcess.state !== 'awaiting_site_confirmation' && (
               <button
                 onClick={() => openVerificationLink(activeProcess.verificationLink!)}
                 className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
@@ -658,7 +698,7 @@ export const Popup: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  {!activeProcess.mailbox?.id.startsWith('manual:') && <button
+                  {__TEST_HOOKS__ && !activeProcess.mailbox?.id.startsWith('manual:') && <button
                     onClick={handleSimulateEmail}
                     className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                   >
@@ -675,6 +715,66 @@ export const Popup: React.FC = () => {
                       : (manualCode.trim() ? tr('Вставить код и завершить') : tr('Я подтвердил по ссылке — завершить'))}</span>
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Site confirmation: the extension could not verify the result itself */}
+            {activeProcess.state === 'awaiting_site_confirmation' && (
+              <div className="space-y-2 pt-1">
+                <div className="p-2 bg-teal-950/40 border border-teal-800/60 rounded-lg text-[11px] text-teal-200 flex items-start gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-teal-400 mt-0.5" />
+                  <span>{tr('Проверьте страницу сайта: регистрация подтверждена?')}</span>
+                </div>
+                {activeProcess.verificationLink && (
+                  <div className="space-y-1">
+                    <p className="text-[10px] text-slate-400">
+                      {tr('Ссылка подтверждения ведёт на:')}{' '}
+                      <span className="font-mono text-slate-300">{linkHost(activeProcess.verificationLink)}</span>
+                    </p>
+                    <button
+                      onClick={() => openVerificationLink(activeProcess.verificationLink!)}
+                      className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> {tr('Открыть ссылку подтверждения')}
+                    </button>
+                  </div>
+                )}
+                <button
+                  onClick={() => handleConfirmRegistration(true)}
+                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {tr('Регистрация подтверждена — сохранить аккаунт')}
+                </button>
+                <button
+                  onClick={() => handleConfirmRegistration(false)}
+                  className="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                >
+                  {tr('Сайт отклонил регистрацию — отменить')}
+                </button>
+              </div>
+            )}
+
+            {/* Vault was locked when the account was ready to be saved */}
+            {activeProcess.state === 'awaiting_vault_unlock' && (
+              <div className="space-y-2 pt-1">
+                <div className="p-2 bg-amber-950/40 border border-amber-800/50 rounded-lg text-[11px] text-amber-200 flex items-start gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                  <span>{tr('Хранилище заблокировано: аккаунт создан, но пароль не сохранён.')}</span>
+                </div>
+                <button
+                  onClick={openOptions}
+                  className="w-full py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                >
+                  {tr('Разблокировать хранилище в настройках')}
+                </button>
+                <button
+                  onClick={handleRetrySave}
+                  className="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  {tr('Повторить сохранение')}
+                </button>
               </div>
             )}
 

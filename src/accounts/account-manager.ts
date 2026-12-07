@@ -6,6 +6,7 @@
 import { AppDatabase } from '../storage/database';
 import { VaultEncryption } from '../storage/encryption';
 import { GeneratedAccountData, Mailbox, StoredAccount, UserSettings } from '../shared/types';
+import { ERROR_CODE_MESSAGES, RegMyAssError } from '../shared/errors';
 
 export class AccountManager {
   private db: AppDatabase;
@@ -32,6 +33,17 @@ export class AccountManager {
   ): Promise<StoredAccount> {
     const accountId = `acc_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 
+    // In encrypted mode an account without an encrypted password is broken:
+    // refuse to write it instead of silently losing the credential.
+    if (settings.storageMode === 'encrypted_local' && !masterPassword) {
+      throw new RegMyAssError({
+        code: 'STORAGE_LOCKED',
+        userMessage: ERROR_CODE_MESSAGES.STORAGE_LOCKED,
+        recoverable: true,
+        suggestedAction: 'unlock_vault',
+      });
+    }
+
     let encryptedPassword: string | undefined;
     let iv: string | undefined;
     let salt: string | undefined;
@@ -57,14 +69,33 @@ export class AccountManager {
       iv,
       salt,
       mailboxData: {
+        // Temporary-mailbox credentials are no longer stored with accounts:
+        // only the id is kept and polling uses session secrets.
         id: mailbox.id,
-        token: mailbox.token,
-        password: mailbox.password,
       },
     };
 
     await this.db.saveAccount(stored);
     return stored;
+  }
+
+  /**
+   * Removes mailbox tokens/passwords that older versions stored with accounts.
+   * The account records themselves are kept intact.
+   */
+  public async purgeMailboxSecrets(): Promise<number> {
+    const accounts = await this.getAllAccounts();
+    let updated = 0;
+    for (const account of accounts) {
+      if (account.mailboxData?.token || account.mailboxData?.password) {
+        await this.db.saveAccount({
+          ...account,
+          mailboxData: account.mailboxData ? { id: account.mailboxData.id } : undefined,
+        });
+        updated++;
+      }
+    }
+    return updated;
   }
 
   /**

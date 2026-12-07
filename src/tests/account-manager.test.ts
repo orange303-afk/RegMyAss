@@ -41,14 +41,25 @@ describe('AccountManager encrypted storage', () => {
     expect(decrypted).toBe(accountData.password);
   });
 
-  it('does not persist the password when no master password is provided', async () => {
+  it('refuses to save an encrypted account without a master password', async () => {
+    const manager = new AccountManager(new AppDatabase());
+    await expect(
+      manager.saveAccount(
+        accountData,
+        mailbox,
+        { ...DEFAULT_SETTINGS, storageMode: 'encrypted_local' }
+      )
+    ).rejects.toMatchObject({ code: 'STORAGE_LOCKED' });
+  });
+
+  it('does not store temporary mailbox credentials with the account', async () => {
     const manager = new AccountManager(new AppDatabase());
     const stored = await manager.saveAccount(
       accountData,
-      mailbox,
-      { ...DEFAULT_SETTINGS, storageMode: 'encrypted_local' }
+      { ...mailbox, token: 'mailbox-token', password: 'mailbox-password' },
+      { ...DEFAULT_SETTINGS, storageMode: 'google_password_manager' }
     );
 
-    expect(stored.encryptedPassword).toBeUndefined();
+    expect(stored.mailboxData).toEqual({ id: mailbox.id });
   });
 });

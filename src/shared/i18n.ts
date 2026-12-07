@@ -207,6 +207,20 @@ const messages: Record<string, [string, string]> = {
   'Не удалось расшифровать пароль': ['Could not decrypt the password', 'No se pudo descifrar la contraseña'],
   'Скопировать пароль': ['Copy password', 'Copiar contraseña'],
   'RegMyAss не работает на сайтах банков и платёжных систем.': ['RegMyAss does not run on banking and payment sites.', 'RegMyAss no funciona en sitios bancarios ni de pago.'],
+  'Проверьте сайт': ['Check the site', 'Comprueba el sitio'],
+  'Проверьте страницу сайта: регистрация подтверждена?': ['Check the site page: is the registration confirmed?', 'Comprueba la página del sitio: ¿se confirmó el registro?'],
+  'Ссылка подтверждения ведёт на:': ['The confirmation link points to:', 'El enlace de confirmación apunta a:'],
+  'Регистрация подтверждена — сохранить аккаунт': ['Registration confirmed — save account', 'Registro confirmado — guardar cuenta'],
+  'Сайт отклонил регистрацию — отменить': ['The site rejected the registration — cancel', 'El sitio rechazó el registro — cancelar'],
+  'Хранилище заблокировано: аккаунт создан, но пароль не сохранён.': ['The vault is locked: the account was created but the password was not saved.', 'La bóveda está bloqueada: la cuenta se creó pero la contraseña no se guardó.'],
+  'Разблокировать хранилище в настройках': ['Unlock the vault in Settings', 'Desbloquear la bóveda en Configuración'],
+  'Повторить сохранение': ['Retry saving', 'Reintentar el guardado'],
+  'RegMyAss: Пароль не сохранён': ['RegMyAss: Password not saved', 'RegMyAss: Contraseña no guardada'],
+  'Хранилище заблокировано. Разблокируйте его в настройках и повторите сохранение.': ['The vault is locked. Unlock it in Settings and retry saving.', 'La bóveda está bloqueada. Desbloquéala en Configuración y reintenta el guardado.'],
+  'Страница сайта изменилась с момента заполнения формы. Начните регистрацию заново.': ['The site page changed after the form was filled. Start the registration again.', 'La página del sitio cambió después de rellenar el formulario. Inicia el registro de nuevo.'],
+  'Вкладка сайта изменилась. Откройте нужный сайт и повторите попытку.': ['The site tab changed. Open the site again and retry.', 'La pestaña del sitio cambió. Abre el sitio de nuevo y vuelve a intentarlo.'],
+  'Сессия истекла, и пароль больше недоступен. Начните регистрацию заново.': ['The session expired and the password is no longer available. Start the registration again.', 'La sesión caducó y la contraseña ya no está disponible. Inicia el registro de nuevo.'],
+  'Сайт не подтвердил регистрацию. Проверьте код и попробуйте снова.': ['The site did not confirm the registration. Check the code and try again.', 'El sitio no confirmó el registro. Comprueba el código e inténtalo de nuevo.'],
 };
 
 export function t(locale: Locale | undefined, key: string): string {
